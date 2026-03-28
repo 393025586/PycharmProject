@@ -1,0 +1,81 @@
+{
+  "target_allocation": {
+    "A股": 30,
+    "美股": 60,
+    "现金": 10
+  },
+  "positions": [
+    {
+      "symbol": "688981.SH",
+      "name": "寒武纪",
+      "market": "CN",
+      "asset_class": "A股",
+      "shares": 100,
+      "cost_price": 150.0,
+      "currency": "CNY"
+    },
+    {
+      "symbol": "688256.SH",
+      "name": "中芯国际",
+      "market": "CN",
+      "asset_class": "A股",
+      "shares": 200,
+      "cost_price": 60.0,
+      "currency": "CNY"
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 10,
+      "cost_price": 150.0,
+      "currency": "USD"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 5,
+      "cost_price": 300.0,
+      "currency": "USD"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 20,
+      "cost_price": 400.0,
+      "currency": "USD"
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 15,
+      "cost_price": 200.0,
+      "currency": "USD"
+    },
+    {
+      "symbol": "QLD",
+      "name": "ProShares Ultra QQQ",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 10,
+      "cost_price": 80.0,
+      "currency": "USD"
+    },
+    {
+      "symbol": "AVGO",
+      "name": "Broadcom",
+      "market": "US",
+      "asset_class": "美股",
+      "shares": 5,
+      "cost_price": 600.0,
+      "currency": "USD"
+    }
+  ]
+}

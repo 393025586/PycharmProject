@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>理财看板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1f2937;
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      background: #0f172a;
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    .btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-ghost { background: rgba(255,255,255,.12); color: white; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .last-updated {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    /* ---- Layout ---- */
+    .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ---- Card ---- */
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ---- Summary bar ---- */
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 480px) {
+      .summary-bar { grid-template-columns: 1fr 1fr; }
+    }
+    .summary-item {
+      background: white;
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .summary-item .label { font-size: 12px; color: #6b7280; }
+    .summary-item .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .up { color: #16a34a; }
+    .down { color: #dc2626; }
+    .neutral { color: #1f2937; }
+
+    /* ---- Allocation ---- */
+    .allocation-wrap {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .chart-wrap {
+      width: 130px;
+      flex-shrink: 0;
+    }
+    .allocation-table { flex: 1; }
+    .allocation-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 13px;
+    }
+    .allocation-row:last-child { border-bottom: none; }
+    .allocation-row .cls { color: #374151; }
+    .allocation-row .pct { color: #6b7280; font-size: 12px; }
+    .allocation-row .diff { font-weight: 600; font-size: 12px; min-width: 40px; text-align: right; }
+    .bar-bg { background: #e5e7eb; border-radius: 4px; height: 6px; position: relative; }
+    .bar-fill { height: 6px; border-radius: 4px; background: #3b82f6; }
+    .bar-target { position: absolute; top: -2px; width: 2px; height: 10px; background: #f59e0b; border-radius: 1px; }
+
+    @media (max-width: 480px) {
+      .chart-wrap { width: 100px; }
+    }
+
+    /* ---- Holdings table ---- */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: right;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      background: #f9fafb;
+      white-space: nowrap;
+    }
+    th:first-child { text-align: left; }
+    td {
+      text-align: right;
+      padding: 10px 10px;
+      border-bottom: 1px solid #f3f4f6;
+      white-space: nowrap;
+    }
+    td:first-child { text-align: left; }
+    tr:last-child td { border-bottom: none; }
+    .stock-name { font-weight: 600; color: #111827; }
+    .stock-code { font-size: 11px; color: #9ca3af; }
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      background: #eff6ff;
+      color: #3b82f6;
+    }
+
+    /* ---- News ---- */
+    .news-list { list-style: none; }
+    .news-list li { padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
+    .news-list li:last-child { border-bottom: none; }
+    .news-ticker { font-size: 11px; font-weight: 600; color: #3b82f6; margin-bottom: 3px; }
+    .news-title a {
+      font-size: 13px;
+      color: #1f2937;
+      text-decoration: none;
+      line-height: 1.4;
+    }
+    .news-title a:hover { color: #3b82f6; }
+    .news-date { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+    /* ---- Upload area ---- */
+    .upload-area {
+      border: 2px dashed #d1d5db;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      color: #6b7280;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-area:hover { border-color: #3b82f6; background: #eff6ff; }
+    .upload-area input { display: none; }
+
+    /* ---- Loading / Error ---- */
+    .loading-overlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #e5e7eb;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin-right: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity .3s;
+      z-index: 999;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    /* section spacing */
+    .section { margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>理财看板</h1>
+  <div class="header-actions">
+    <span class="last-updated" id="lastUpdated">加载中...</span>
+    <button class="btn btn-ghost btn-sm" onclick="refresh()">刷新数据</button>
+    <button class="btn btn-primary btn-sm" onclick="sendReport()">发送日报</button>
+  </div>
+</div>
+
+<div class="container" id="main">
+  <div class="loading-overlay"><div class="spinner"></div>正在加载数据，首次可能需要约1分钟...</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let chartInstance = null;
+
+async function loadData() {
+  try {
+    const res = await fetch('/api/data');
+    if (!res.ok) throw new Error(await res.text());
+    return await res.json();
+  } catch (e) {
+    showToast('加载失败：' + e.message, 4000);
+    return null;
+  }
+}
+
+function colorOf(val) {
+  if (typeof val === 'number') return val > 0 ? 'up' : val < 0 ? 'down' : 'neutral';
+  if (typeof val === 'string') {
+    const n = parseFloat(val);
+    if (!isNaN(n)) return n > 0 ? 'up' : n < 0 ? 'down' : 'neutral';
+  }
+  return 'neutral';
+}
+
+function pct(v) {
+  if (typeof v === 'number') return (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+  return v || '-';
+}
+
+function renderSummary(data) {
+  const positions = data.positions || [];
+  const total = data.total_value_cny || 0;
+
+  // 整体盈亏
+  let totalCost = 0, totalMv = 0;
+  for (const p of positions) {
+    const cost = (p.cost_price || 0) * (p.shares || 0);
+    const currency = p.currency || 'USD';
+    const rate = currency === 'USD' ? 7.25 : 1;
+    totalCost += cost * rate;
+    totalMv += (p.market_value_cny || 0);
+  }
+  const overallPnl = totalCost > 0 ? (totalMv - totalCost) / totalCost * 100 : 0;
+
+  return `
+  <div class="summary-bar section">
+    <div class="summary-item">
+      <div class="label">总市值（人民币）</div>
+      <div class="value neutral">¥${(total/10000).toFixed(1)}万</div>
+    </div>
+    <div class="summary-item">
+      <div class="label">整体持仓盈亏</div>
+      <div class="value ${colorOf(overallPnl)}">${pct(overallPnl)}</div>
+    </div>
+    <div class="summary-item">
+      <div class="label">持仓标的数</div>
+      <div class="value neutral">${positions.length}</div>
+    </div>
+  </div>`;
+}
+
+function renderAllocation(data) {
+  const target = data.target_allocation || {};
+  const actual = data.actual_allocation || {};
+  const allClasses = [...new Set([...Object.keys(target), ...Object.keys(actual)])];
+
+  const colors = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+  const labels = allClasses;
+  const values = allClasses.map(k => actual[k] || 0);
+
+  const rows = allClasses.map(cls => {
+    const tgt = target[cls] || 0;
+    const act = actual[cls] || 0;
+    const diff = act - tgt;
+    const diffClass = Math.abs(diff) > 5 ? (diff > 0 ? 'up' : 'down') : 'neutral';
+    return `
+    <div class="allocation-row">
+      <span class="cls">${cls}</span>
+      <span class="pct">${act.toFixed(1)}%</span>
+      <span class="pct" style="color:#9ca3af">目标${tgt}%</span>
+      <span class="diff ${diffClass}">${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%</span>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="card section">
+    <div class="card-title">资产配置</div>
+    <div class="allocation-wrap">
+      <div class="chart-wrap">
+        <canvas id="allocChart"></canvas>
+      </div>
+      <div class="allocation-table">${rows}</div>
+    </div>
+  </div>`;
+}
+
+function renderHoldings(data) {
+  const positions = data.positions || [];
+  const rows = positions.map(p => {
+    const pnl = p.pnl_pct || 0;
+    return `
+    <tr>
+      <td>
+        <div class="stock-name">${p.name || p['股票代码']}</div>
+        <div class="stock-code">${p['股票代码']} <span class="tag">${p.asset_class || ''}</span></div>
+      </td>
+      <td>${p['昨日收盘价'] || '-'} <span style="font-size:11px;color:#9ca3af">${p.currency||''}</span></td>
+      <td class="${colorOf(pnl)}" style="font-weight:600">${pct(pnl)}</td>
+      <td class="${colorOf(p['昨日涨幅'])}">${p['昨日涨幅'] || '-'}</td>
+      <td class="${colorOf(p['30日涨幅'])}">${p['30日涨幅'] || '-'}</td>
+      <td class="${colorOf(p['半年涨幅'])}">${p['半年涨幅'] || '-'}</td>
+      <td class="${colorOf(p['累计涨幅'])}">${p['累计涨幅'] || '-'}</td>
+      <td>${p.beta ?? '-'}</td>
+      <td class="${colorOf(p['年化alpha'])}">${p['年化alpha'] || '-'}</td>
+      <td>${p['R²值'] ?? '-'}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <div class="card section">
+    <div class="card-title">持仓明细</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left">标的</th>
+            <th>现价</th>
+            <th>持仓盈亏</th>
+            <th>昨日</th>
+            <th>30日</th>
+            <th>半年</th>
+            <th>累计</th>
+            <th>Beta</th>
+            <th>年化α</th>
+            <th>R²</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function renderNews(data) {
+  const positions = data.positions || [];
+  const items = [];
+  for (const p of positions) {
+    for (const n of (p.news || [])) {
+      if (n.title) items.push({ name: p.name || p['股票代码'], ...n });
+    }
+  }
+  if (!items.length) return '';
+
+  const li = items.map(n => `
+  <li>
+    <div class="news-ticker">${n.name}</div>
+    <div class="news-title"><a href="${n.url || '#'}" target="_blank" rel="noopener">${n.title}</a></div>
+    ${n.published ? `<div class="news-date">${n.published.slice(0,16)}</div>` : ''}
+  </li>`).join('');
+
+  return `
+  <div class="card section">
+    <div class="card-title">最新动态</div>
+    <ul class="news-list">${li}</ul>
+  </div>`;
+}
+
+function renderUpload() {
+  return `
+  <div class="card section">
+    <div class="card-title">更新持仓（截图上传）</div>
+    <label class="upload-area" id="uploadArea">
+      <input type="file" id="fileInput" accept="image/*">
+      点击或拖拽上传券商 App 持仓截图，自动识别并更新持仓数据
+    </label>
+    <div id="uploadStatus" style="margin-top:10px;font-size:13px;color:#6b7280;"></div>
+  </div>`;
+}
+
+function initChart(labels, values, colors) {
+  const ctx = document.getElementById('allocChart');
+  if (!ctx) return;
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed.toFixed(1)}%` }
+      }},
+      animation: { duration: 400 }
+    }
+  });
+}
+
+function render(data) {
+  const target = data.target_allocation || {};
+  const actual = data.actual_allocation || {};
+  const allClasses = [...new Set([...Object.keys(target), ...Object.keys(actual)])];
+  const colors = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+
+  document.getElementById('main').innerHTML =
+    renderSummary(data) +
+    renderAllocation(data) +
+    renderHoldings(data) +
+    renderNews(data) +
+    renderUpload();
+
+  document.getElementById('lastUpdated').textContent = '更新于 ' + (data.last_updated || '');
+
+  initChart(allClasses, allClasses.map(k => actual[k] || 0), colors);
+
+  // 文件上传监听
+  const input = document.getElementById('fileInput');
+  const area = document.getElementById('uploadArea');
+  if (input) input.addEventListener('change', e => uploadFile(e.target.files[0]));
+  if (area) {
+    area.addEventListener('dragover', e => { e.preventDefault(); area.style.borderColor='#3b82f6'; });
+    area.addEventListener('dragleave', () => { area.style.borderColor=''; });
+    area.addEventListener('drop', e => {
+      e.preventDefault();
+      area.style.borderColor = '';
+      if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+    });
+  }
+}
+
+async function uploadFile(file) {
+  if (!file) return;
+  const status = document.getElementById('uploadStatus');
+  status.textContent = '正在解析截图...';
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/upload-screenshot', { method: 'POST', body: fd });
+    const json = await res.json();
+    if (res.ok) {
+      status.textContent = `解析成功，识别到 ${json.parsed?.length || 0} 个持仓，正在刷新...`;
+      setTimeout(() => init(), 500);
+    } else {
+      status.textContent = '解析失败：' + (json.error || '未知错误');
+    }
+  } catch (e) {
+    status.textContent = '上传出错：' + e.message;
+  }
+}
+
+async function refresh() {
+  showToast('正在刷新数据...');
+  try {
+    await fetch('/api/refresh', { method: 'POST' });
+    await init();
+    showToast('刷新完成');
+  } catch (e) {
+    showToast('刷新失败：' + e.message, 3000);
+  }
+}
+
+async function sendReport() {
+  showToast('正在发送日报...');
+  try {
+    const res = await fetch('/api/send-report', { method: 'POST' });
+    const j = await res.json();
+    showToast(res.ok ? '日报已发送' : '发送失败：' + j.error, 3000);
+  } catch (e) {
+    showToast('发送出错：' + e.message, 3000);
+  }
+}
+
+function showToast(msg, duration = 2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+async function init() {
+  document.getElementById('main').innerHTML =
+    '<div class="loading-overlay"><div class="spinner"></div>加载中，首次约需1分钟...</div>';
+  const data = await loadData();
+  if (data) render(data);
+}
+
+init();
+</script>
+</body>
+</html>

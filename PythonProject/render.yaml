@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: finance-agent
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    envVars:
+      - key: TUSHARE_TOKEN
+        sync: false
+      - key: DEEPSEEK_TOKEN
+        sync: false
+      - key: FRED_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: REPORT_RECIPIENT
+        sync: false
+      - key: REPORT_HOUR
+        value: "10"
+      - key: REPORT_MINUTE
+        value: "0"
+      - key: USD_TO_CNY
+        value: "7.25"
